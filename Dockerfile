@@ -20,7 +20,7 @@ WORKDIR /app
 
 # Runtime libs only (psycopg2-binary needs libpq)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 curl wget \
+    libpq5 curl wget git \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Helm
