@@ -1,3 +1,6 @@
+# ── Stage 0: Helm provider ───────────────────────────────────────────────────
+FROM alpine/helm:3.14.4 AS helm-provider
+
 # ── Stage 1: dependency builder ──────────────────────────────────────────────
 FROM python:3.12-slim AS builder
 
@@ -23,8 +26,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 curl wget git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Helm
-RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+# Install Helm from the provider stage (fastest and most reliable)
+COPY --from=helm-provider /usr/bin/helm /usr/local/bin/helm
 
 # Copy installed packages from builder
 COPY --from=builder /install /usr/local

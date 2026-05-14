@@ -117,9 +117,9 @@ A full-featured Kubernetes management backend built with FastAPI.
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],           # Restrict in production
+    allow_origin_regex=".*",       # Reflects the requesting origin, bypassing the '*' wildcard restriction
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -132,11 +132,14 @@ _CONNECTIVITY_SIGNALS = (
     "name or service not known",
 )
 
-_CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "*",
-    "Access-Control-Allow-Headers": "*",
-}
+# Manual CORS headers for JSONResponse bypasses (used in catch_and_time)
+def get_cors_headers(origin: str = "*") -> dict:
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
+        "Access-Control-Allow-Headers": "*",
+        "Access-Control-Allow-Credentials": "true",
+    }
 
 @app.middleware("http")
 async def catch_and_time(request: Request, call_next):
@@ -145,11 +148,13 @@ async def catch_and_time(request: Request, call_next):
         response = await call_next(request)
     except Exception as exc:
         exc_msg = str(exc)
+        origin = request.headers.get("Origin", "*")
+        headers = get_cors_headers(origin)
         if any(s in exc_msg.lower() for s in _CONNECTIVITY_SIGNALS):
             logger.warning("Cluster connectivity error on %s: %s", request.url.path, exc)
-            return JSONResponse(status_code=503, content={"detail": exc_msg}, headers=_CORS_HEADERS)
+            return JSONResponse(status_code=503, content={"detail": exc_msg}, headers=headers)
         logger.error("Unhandled exception on %s: %s", request.url.path, exc, exc_info=True)
-        return JSONResponse(status_code=500, content={"detail": exc_msg}, headers=_CORS_HEADERS)
+        return JSONResponse(status_code=500, content={"detail": exc_msg}, headers=headers)
     ms = round((time.monotonic() - t0) * 1000, 2)
     response.headers["X-Process-Time-Ms"] = str(ms)
     return response
